@@ -21,10 +21,10 @@
 
 | 名称               | 必填 | 说明                                                                                                                       |
 | ------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------- |
-| `modelscope-token` | 是   | ModelScope 访问令牌（SDK Token），需对该创空间有写权限                                                                     |
+| `ms-token`         | 是   | ModelScope 访问令牌（SDK Token），需对该创空间有写权限                                                                     |
 | `space-id`         | 否   | 要操作的创空间，`owner/name` 格式，如 `worm-holes/my-app`。缺省使用当前 GitHub 仓库的 `owner/name`（即与仓库同名的创空间） |
 
-> 注意：`modelscope-token` 属于敏感信息，请务必存入调用方仓库的
+> 注意：`ms-token` 属于敏感信息，请务必存入调用方仓库的
 > [Secrets](https://docs.github.com/zh/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions)
 > 中引用，不要明文写入 workflow 文件。
 
@@ -47,7 +47,7 @@ jobs:
       - name: 更新创空间 SDK 并深度重启
         uses: worm-holes/upd-ms-studio-sdk-action@main
         with:
-          modelscope-token: ${{ secrets.MODELSCOPE_TOKEN }}
+          ms-token: ${{ secrets.MS_TOKEN }}
           # space-id 可省略：默认操作与本 GitHub 仓库同名的创空间 (owner/name)
           space-id: worm-holes/my-app
 ```
@@ -72,7 +72,7 @@ jobs:
 1. 登录 [modelscope.cn](https://modelscope.cn)，进入「个人中心 → 访问令牌」；
 2. 新建 SDK 令牌（建议开启「允许发布模型/创空间」等写权限）；
 3. 将令牌添加到调用方仓库的 `Settings → Secrets and variables → Actions`，
-   命名为 `MODELSCOPE_TOKEN`（或任意名称，与 workflow 中引用一致即可）。
+   命名为 `MS_TOKEN`（或任意名称，与 workflow 中引用一致即可）。
 
 ## 本地调试
 

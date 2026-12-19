@@ -2,8 +2,8 @@
 """将 ModelScope 指定创空间的 SDK 更新至最新版本。
 
 用法:
-    python upd.py --token <modelscope-token> [--space-id <owner/name>]
-不传参数时从 GitHub Action 环境变量 INPUT_MODELSCOPE_TOKEN / INPUT_SPACE_ID 读取，
+    python upd.py --token <ms-token> [--space-id <owner/name>]
+不传参数时从 GitHub Action 环境变量 INPUT_MS_TOKEN / INPUT_SPACE_ID 读取，
 space-id 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
 """
 
@@ -97,7 +97,7 @@ def main(argv: Optional[list] = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        token = get_input("INPUT_MODELSCOPE_TOKEN", args.token)
+        token = get_input("INPUT_MS_TOKEN", args.token)
         space_id = get_space_id(args.space_id)
         owner, name = parse_space_id(space_id)
         api = create_api(token)

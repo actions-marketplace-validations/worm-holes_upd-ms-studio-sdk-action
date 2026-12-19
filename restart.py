@@ -2,8 +2,8 @@
 """深度重启 ModelScope 指定创空间（调用网页端 reset_restart 接口）。
 
 用法:
-    python restart.py --token <modelscope-token> [--repo <owner/name>]
-不传参数时从 GitHub Action 环境变量 INPUT_MODELSCOPE_TOKEN / INPUT_SPACE_ID 读取，
+    python restart.py --token <ms-token> [--repo <owner/name>]
+不传参数时从 GitHub Action 环境变量 INPUT_MS_TOKEN / INPUT_SPACE_ID 读取，
 repo 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
 """
 
@@ -83,7 +83,7 @@ def main() -> int:
     args = parser.parse_args()
 
     try:
-        token = get_input("INPUT_MODELSCOPE_TOKEN", args.token)
+        token = get_input("INPUT_MS_TOKEN", args.token)
         repo = get_space_id(args.repo)
     except ActionError as exc:
         log(f"错误: {exc}")

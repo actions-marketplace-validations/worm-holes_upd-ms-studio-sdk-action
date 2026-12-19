@@ -6,7 +6,7 @@ branding:
   color: 'purple'
 
 inputs:
-  modelscope-token:
+  ms-token:
     description: 'ModelScope 访问令牌（SDK Token），需要对该创空间拥有写权限。'
     required: true
   space-id:
