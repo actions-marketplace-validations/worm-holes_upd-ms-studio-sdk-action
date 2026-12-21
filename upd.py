@@ -18,6 +18,7 @@ import re
 import sys
 import argparse
 from typing import Optional
+from modelscope_hub import HubApi
 from common import (
     ActionError,
     create_api,
@@ -38,6 +39,7 @@ def version_key(raw: str) -> tuple:
     digits = [int(part) for part in re.findall(r"\d+", raw or "")]
     while len(digits) < 4:
         digits.append(0)
+
     return tuple(digits)
 
 
@@ -65,10 +67,11 @@ def list_sdk_versions(api, sdk_type: str) -> list[str]:
                 )
                 if isinstance(value, str):
                     versions.append(value)
+
     return versions
 
 
-def list_base_images(api) -> list[dict]:
+def list_base_images(api: HubApi) -> list[dict]:
     """获取可用的基础镜像列表（data.base_images）。"""
     try:
         data = api.list_studio_base_images()
@@ -83,6 +86,7 @@ def list_base_images(api) -> list[dict]:
 
     if not isinstance(data, list):
         return []
+
     return [item for item in data if isinstance(item, dict)]
 
 
@@ -94,6 +98,7 @@ def latest_base_image(api) -> str:
             name = item.get("name")
             if isinstance(name, str) and name:
                 return name
+
     first = images[0] if images else {}
     name = first.get("name")
     return name if isinstance(name, str) else ""
@@ -109,11 +114,9 @@ def update_to_latest(api, studio_id: str, owner: str, name: str) -> bool:
         f"创空间 {owner}/{name}: sdk_type={sdk_type or '未知'}, "
         f"gradio 版本={current_sdk or '未知'}, 基础镜像={current_image or '未知'}"
     )
-
     settings: dict = {}
     sdk_upgraded = False
     image_upgraded = False
-
     if not sdk_type:
         log("无法从创空间信息中读取 sdk_type，跳过 gradio 版本检查")
     else:
@@ -147,6 +150,7 @@ def update_to_latest(api, studio_id: str, owner: str, name: str) -> bool:
             api.update_repo_settings(studio_id, "studio", **settings)
         except Exception as exc:
             raise ActionError(f"更新创空间设置失败: {exc}") from exc
+
         log("创空间设置已更新，将在深度重启后生效")
 
     return sdk_upgraded or image_upgraded
@@ -157,7 +161,6 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--token", help="ModelScope 访问令牌")
     parser.add_argument("--studio-id", help="创空间 ID，owner/name 格式")
     args = parser.parse_args(argv)
-
     try:
         token = get_input("INPUT_MS_TOKEN", args.token)
         studio_id = get_studio_id(args.studio_id)
@@ -167,8 +170,10 @@ def main(argv: Optional[list] = None) -> int:
         if upgraded:
             log("检测到升级，需要执行深度重启")
             return EXIT_UPGRADED
+
         log("gradio 版本与基础镜像均为最新，无需深度重启")
         return EXIT_UP_TO_DATE
+
     except ActionError as exc:
         log(f"错误: {exc}")
         return EXIT_ERROR

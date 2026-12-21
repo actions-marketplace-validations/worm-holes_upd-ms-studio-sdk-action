@@ -20,6 +20,7 @@ def get_input(env_name: str, cli_value: Optional[str] = None) -> str:
     value = (cli_value or "").strip() or os.environ.get(env_name, "").strip()
     if not value:
         raise ActionError(f"缺少必填入参: {env_name}")
+
     return value
 
 
@@ -34,6 +35,7 @@ def get_studio_id(cli_value: Optional[str] = None) -> str:
         raise ActionError(
             "缺少 studio-id 入参（INPUT_STUDIO_ID 与 GITHUB_REPOSITORY 均为空）"
         )
+
     return value
 
 
@@ -43,6 +45,7 @@ def parse_studio_id(studio_id: str) -> tuple[str, str]:
         raise ActionError(
             f"studio-id 必须为 owner/name 格式（如 worm-holes/my-app），实际值: {studio_id!r}"
         )
+
     return parts[0], parts[1]
 
 
@@ -54,4 +57,5 @@ def get_studio_payload(api: HubApi, owner: str, name: str) -> dict:
     data = api.openapi.get_studio(owner, name)
     if not isinstance(data, dict):
         raise ActionError(f"无法获取创空间信息: {owner}/{name}")
+
     return data
