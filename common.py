@@ -6,8 +6,6 @@ import os
 from typing import Optional
 from modelscope_hub import HubApi
 
-STUDIO_URL_TEMPLATE = "https://modelscope.cn/studios/{owner}/{name}"
-
 
 class ActionError(RuntimeError):
     """Action 业务错误，终止当前脚本并以非零码退出。"""

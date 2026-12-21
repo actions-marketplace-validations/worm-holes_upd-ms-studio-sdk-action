@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
-"""将 ModelScope 指定创空间的 SDK 更新至最新版本。
+"""检查并更新 ModelScope 指定创空间的 SDK（gradio 版本 / 基础镜像）至最新。
 
 用法:
     python upd.py --token <ms-token> [--space-id <owner/name>]
 不传参数时从 GitHub Action 环境变量 INPUT_MS_TOKEN / INPUT_SPACE_ID 读取，
 space-id 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
+
+退出码约定（供 action 步骤判断是否触发后续深度重启）:
+    0: 检测到升级（gradio 版本或基础镜像至少一项已更新）-> 需要深度重启
+    3: 已是最新，无需升级 -> 跳过深度重启
+    1: 发生错误
 """
 
 from __future__ import annotations
@@ -22,6 +27,10 @@ from common import (
     log,
     parse_space_id,
 )
+
+EXIT_UPGRADED = 0
+EXIT_UP_TO_DATE = 3
+EXIT_ERROR = 1
 
 
 def version_key(raw: str) -> tuple:
@@ -59,39 +68,92 @@ def list_sdk_versions(api, sdk_type: str) -> list[str]:
     return versions
 
 
-def update_sdk_to_latest(api, space_id: str, owner: str, name: str) -> None:
+def list_base_images(api) -> list[dict]:
+    """获取可用的基础镜像列表（data.base_images）。"""
+    try:
+        data = api.list_studio_base_images()
+    except Exception as exc:
+        raise ActionError(f"获取基础镜像列表失败: {exc}") from exc
+
+    if isinstance(data, dict):
+        for key in ("base_images", "items", "list"):
+            if isinstance(data.get(key), list):
+                data = data[key]
+                break
+
+    if not isinstance(data, list):
+        return []
+    return [item for item in data if isinstance(item, dict)]
+
+
+def latest_base_image(api) -> str:
+    """平台标记 tag=default 的镜像即最新默认镜像；无标记时退化为列表第一项。"""
+    images = list_base_images(api)
+    for item in images:
+        if item.get("tag") == "default":
+            name = item.get("name")
+            if isinstance(name, str) and name:
+                return name
+    first = images[0] if images else {}
+    name = first.get("name")
+    return name if isinstance(name, str) else ""
+
+
+def update_to_latest(api, space_id: str, owner: str, name: str) -> bool:
+    """检查 gradio 版本与基础镜像，任一需要升级则更新设置，返回是否发生升级。"""
     payload = get_studio_payload(api, owner, name)
     sdk_type = payload.get("sdk_type") or ""
-    current = payload.get("sdk_version") or ""
+    current_sdk = payload.get("sdk_version") or ""
+    current_image = payload.get("base_image") or ""
     log(
-        f"创空间 {owner}/{name}: sdk_type={sdk_type or '未知'}, 当前 SDK 版本={current or '未知'}"
+        f"创空间 {owner}/{name}: sdk_type={sdk_type or '未知'}, "
+        f"gradio 版本={current_sdk or '未知'}, 基础镜像={current_image or '未知'}"
     )
 
+    settings: dict = {}
+    sdk_upgraded = False
+    image_upgraded = False
+
     if not sdk_type:
-        raise ActionError("无法从创空间信息中读取 sdk_type，终止更新")
+        log("无法从创空间信息中读取 sdk_type，跳过 gradio 版本检查")
+    else:
+        versions = list_sdk_versions(api, sdk_type)
+        if not versions:
+            log(
+                f"SDK 类型 {sdk_type} 没有可查询的版本列表（仅 gradio 支持），跳过 gradio 版本检查"
+            )
+        else:
+            latest = max(versions, key=version_key)
+            if current_sdk == latest:
+                log(f"gradio 版本已是最新: {latest}")
+            else:
+                log(f"gradio 版本需要升级: {current_sdk or '未知'} -> {latest}")
+                settings["sdk_version"] = latest
+                sdk_upgraded = True
 
-    versions = list_sdk_versions(api, sdk_type)
-    if not versions:
-        log(
-            f"SDK 类型 {sdk_type} 没有可查询的版本列表（仅 gradio 支持），跳过 SDK 更新"
-        )
-        return
+    latest_image = latest_base_image(api)
+    if not latest_image:
+        log("无法确定最新基础镜像，跳过镜像检查")
+    elif current_image == latest_image:
+        log(f"基础镜像已是最新: {latest_image}")
+    else:
+        log(f"基础镜像需要升级: {current_image or '未知'} -> {latest_image}")
+        settings["base_image"] = latest_image
+        image_upgraded = True
 
-    latest = max(versions, key=version_key)
-    if current == latest:
-        log(f"SDK 已是最新版本 {latest}，无需更新")
-        return
+    if settings:
+        log(f"正在更新创空间设置: {', '.join(settings)}")
+        try:
+            api.update_repo_settings(space_id, "studio", **settings)
+        except Exception as exc:
+            raise ActionError(f"更新创空间设置失败: {exc}") from exc
+        log("创空间设置已更新，将在深度重启后生效")
 
-    log(f"正在将 SDK 版本从 {current or '未知'} 更新至 {latest} ...")
-    try:
-        api.update_repo_settings(space_id, "studio", sdk_version=latest)
-    except Exception as exc:
-        raise ActionError(f"更新 SDK 版本失败: {exc}") from exc
-    log(f"SDK 版本已更新为 {latest}，将在后续部署（深度重启）时生效")
+    return sdk_upgraded or image_upgraded
 
 
 def main(argv: Optional[list] = None) -> int:
-    parser = argparse.ArgumentParser(description="将 ModelScope 创空间 SDK 更新至最新")
+    parser = argparse.ArgumentParser(description="更新 ModelScope 创空间 SDK 至最新")
     parser.add_argument("--token", help="ModelScope 访问令牌")
     parser.add_argument("--space-id", help="创空间 ID，owner/name 格式")
     args = parser.parse_args(argv)
@@ -101,11 +163,15 @@ def main(argv: Optional[list] = None) -> int:
         space_id = get_space_id(args.space_id)
         owner, name = parse_space_id(space_id)
         api = create_api(token)
-        update_sdk_to_latest(api, space_id, owner, name)
-        return 0
+        upgraded = update_to_latest(api, space_id, owner, name)
+        if upgraded:
+            log("检测到升级，需要执行深度重启")
+            return EXIT_UPGRADED
+        log("gradio 版本与基础镜像均为最新，无需深度重启")
+        return EXIT_UP_TO_DATE
     except ActionError as exc:
         log(f"错误: {exc}")
-        return 1
+        return EXIT_ERROR
 
 
 if __name__ == "__main__":

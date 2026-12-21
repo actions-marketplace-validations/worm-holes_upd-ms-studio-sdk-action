@@ -18,3 +18,8 @@ jobs:
         run: >-
           docker run --rm --entrypoint python3 upd-ms-studio-sdk-action
           -m py_compile /action/upd.py /action/restart.py /action/common.py
+
+      - name: Check entrypoint syntax
+        run: >-
+          docker run --rm --entrypoint bash upd-ms-studio-sdk-action
+          -n /action/entrypoint.sh

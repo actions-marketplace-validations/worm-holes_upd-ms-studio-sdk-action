@@ -9,20 +9,21 @@
 ## 工作流程
 
 ```
-┌─────────┐     ┌────────────────────────────────────────────┐
-│ 调用方   │     │ upd-ms-studio-sdk-action                   │
-│ workflow ├────▶│ 1. upd.py     将创空间 SDK 更新至最新版本   │
-└─────────┘     │ 2. restart.py 深度重启创空间                │
-                │    (reset_restart → 轮询状态直至 Running)    │
-                └────────────────────────────────────────────┘
+┌─────────┐     ┌─────────────────────────────────────────────────────┐
+│ 调用方   │     │ upd-ms-studio-sdk-action                            │
+│ workflow ├────▶│ 1. upd.py     检查 gradio 版本 / 基础镜像是否最新    │
+└─────────┘     │                有更新 → PATCH 创空间设置             │
+                │ 2. 有升级 → restart.py 深度重启（reset_restart）     │
+                │    无升级 → 跳过重启，action 直接成功结束             │
+                └─────────────────────────────────────────────────────┘
 ```
 
 ## 入参
 
-| 名称               | 必填 | 说明                                                                                                                       |
-| ------------------ | ---- | -------------------------------------------------------------------------------------------------------------------------- |
-| `ms-token`         | 是   | ModelScope 访问令牌（SDK Token），需对该创空间有写权限                                                                     |
-| `space-id`         | 否   | 要操作的创空间，`owner/name` 格式，如 `worm-holes/my-app`。缺省使用当前 GitHub 仓库的 `owner/name`（即与仓库同名的创空间） |
+| 名称       | 必填 | 说明                                                                                                                       |
+| ---------- | ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| `ms-token` | 是   | ModelScope 访问令牌（SDK Token），需对该创空间有写权限                                                                     |
+| `space-id` | 否   | 要操作的创空间，`owner/name` 格式，如 `worm-holes/my-app`。缺省使用当前 GitHub 仓库的 `owner/name`（即与仓库同名的创空间） |
 
 > 注意：`ms-token` 属于敏感信息，请务必存入调用方仓库的
 > [Secrets](https://docs.github.com/zh/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions)
@@ -54,17 +55,23 @@ jobs:
 
 ## 行为说明
 
-1. **upd.py — 更新 SDK 至最新**
-   - 读取创空间当前的 `sdk_type` 与 `sdk_version`；
-   - 查询该 SDK 类型可用的版本列表并选出最新版本；
-   - 若已是最新则跳过；否则通过官方 SDK（`PATCH /studios/{owner}/{name}/settings`）更新 `sdk_version`；
-   - 新 SDK 版本在下次部署时生效（由第 2 步的深度重启完成）。
-   - 注意：目前 ModelScope 仅对 `gradio` 类型提供版本列表，`streamlit` / `docker` /
-     `static` 类型会提示并跳过更新，不影响后续重启。
+1. **upd.py — 检查并更新 SDK 至最新（两项检查）**
+   - **gradio 版本**：查询该 `sdk_type` 可用的版本列表，与创空间当前 `sdk_version` 比较；
+     目前 ModelScope 仅对 `gradio` 类型提供版本列表，`streamlit` / `docker` / `static`
+     类型会提示并跳过该项检查；
+   - **基础镜像**：查询平台基础镜像列表，取平台标记 `tag=default` 的最新默认镜像，
+     与创空间当前 `base_image` 比较；
+   - 两项中任意一项（或两项）有更新，则通过官方 SDK
+     （`PATCH /studios/{owner}/{name}/settings`）一次性更新对应设置，
+     并以退出码 `0` 结束（表示「有升级，需要重启」）；
+   - 两项均为最新时以退出码 `3` 结束（表示「已是最新，跳过重启」）；
+   - 更新在深度重启后生效。
 
-2. **restart.py — 深度重启**
+2. **restart.py — 深度重启（条件执行）**
+   - 仅当 upd.py 检测到升级（退出码 `0`）时执行；无升级时跳过，action 直接成功结束；
    - 通过 SDK Token 换取登录 Cookie，调用创空间的 `reset_restart`（深度重启）接口；
-   - 轮询创空间状态，直到恢复 `Running`（默认最长等待 15 分钟，超时重试 3 次）；
+   - 轮询创空间状态，直到恢复 `Running`（默认最长等待 15 分钟，失败自动重试 3 次，
+     全部失败则本步骤以非零码结束）；
    - 完成后输出创空间访问地址。
 
 ## 获取 ModelScope Token

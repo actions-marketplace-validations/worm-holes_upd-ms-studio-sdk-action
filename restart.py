@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """深度重启 ModelScope 指定创空间（调用网页端 reset_restart 接口）。
 
+作为 action 的第二个步骤运行：仅当 upd.py 检测到升级（退出码 0）时，
+entrypoint.sh 才会调用本脚本；已是最新（退出码 3）时不会执行。
+
 用法:
     python restart.py --token <ms-token> [--repo <owner/name>]
 不传参数时从 GitHub Action 环境变量 INPUT_MS_TOKEN / INPUT_SPACE_ID 读取，
 repo 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
 """
 
-import os
 import sys
 import time
 import argparse
@@ -15,16 +17,8 @@ import requests
 from modelscope import HubApi
 from common import ActionError, get_input, get_space_id, log
 
-
-def latest_chrome_ver(stable=True):
-    ver: str = requests.get(
-        "https://modelscope.cn/models/Genius-Society/syncers/resolve/master/chrome/version",
-        timeout=30,
-    ).text.strip()
-    if stable:
-        ver = ver.split(".")[0] + ".0.0.0"
-
-    return ver
+RESTART_MAX_ATTEMPTS = 3
+RESTART_MAX_WAIT_SECONDS = 900
 
 
 def token2ck(token: str) -> str:
@@ -37,17 +31,17 @@ def token2ck(token: str) -> str:
 
 def restart_studio(
     token: str,
-    repo=os.getenv("GITHUB_REPOSITORY"),
+    repo: str,
     endpoint="https://www.modelscope.cn",
     hold=5,
-    max_wait=900,
+    max_wait=RESTART_MAX_WAIT_SECONDS,
 ):
     repo_page = f"{endpoint}/studios/{repo}"
     status_api = f"{endpoint}/api/v1/studio/{repo}/status"
     reboot_api = f"{endpoint}/api/v1/studio/{repo}/reset_restart"
 
     header = {
-        "User-Agent": f"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/{latest_chrome_ver()}.0.0.0 Safari/537.36",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36",
         "Cookie": token2ck(token),
     }
 
@@ -89,15 +83,15 @@ def main() -> int:
         log(f"错误: {exc}")
         return 1
 
-    max_attempts = 3
-    for attempt in range(1, max_attempts + 1):
+    log(f"正在深度重启创空间 {repo} ...")
+    for attempt in range(1, RESTART_MAX_ATTEMPTS + 1):
         try:
             restart_studio(token, repo)
             return 0
         except requests.exceptions.Timeout as exc:
-            log(f"第 {attempt}/{max_attempts} 次深度重启失败（超时）: {exc}")
+            log(f"第 {attempt}/{RESTART_MAX_ATTEMPTS} 次深度重启失败（超时）: {exc}")
         except Exception as exc:
-            log(f"第 {attempt}/{max_attempts} 次深度重启失败: {exc}")
+            log(f"第 {attempt}/{RESTART_MAX_ATTEMPTS} 次深度重启失败: {exc}")
 
     log(f"深度重启创空间 {repo} 失败")
     return 1
