@@ -20,10 +20,11 @@
 
 ## 入参
 
-| 名称       | 必填 | 说明                                                                                                                       |
-| ---------- | ---- | -------------------------------------------------------------------------------------------------------------------------- |
-| `ms-token` | 是   | ModelScope 访问令牌（SDK Token），需对该创空间有写权限                                                                     |
-| `space-id` | 否   | 要操作的创空间，`owner/name` 格式，如 `worm-holes/my-app`。缺省使用当前 GitHub 仓库的 `owner/name`（即与仓库同名的创空间） |
+| 名称        | 必填 | 说明                                                                                                                       |
+| ----------- | ---- | -------------------------------------------------------------------------------------------------------------------------- |
+| `ms-token`  | 是   | ModelScope 访问令牌（SDK Token），需对该创空间有写权限                                                                     |
+| `studio-id` | 否   | 要操作的创空间，`owner/name` 格式，如 `worm-holes/my-app`。缺省使用当前 GitHub 仓库的 `owner/name`（即与仓库同名的创空间） |
+| `restart`   | 否   | SDK（gradio 版本或基础镜像）有更新时是否深度重启创空间使其生效，默认 `true`。设为 `false` 则只更新不重启                   |
 
 > 注意：`ms-token` 属于敏感信息，请务必存入调用方仓库的
 > [Secrets](https://docs.github.com/zh/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions)
@@ -49,8 +50,10 @@ jobs:
         uses: worm-holes/upd-ms-studio-sdk-action@main
         with:
           ms-token: ${{ secrets.MS_TOKEN }}
-          # space-id 可省略：默认操作与本 GitHub 仓库同名的创空间 (owner/name)
-          space-id: worm-holes/my-app
+          # studio-id 可省略：默认操作与本 GitHub 仓库同名的创空间 (owner/name)
+          studio-id: worm-holes/my-app
+          # restart 可省略：默认 true，SDK 有更新即深度重启；false 则只更新不重启
+          restart: 'true'
 ```
 
 ## 行为说明
@@ -68,7 +71,8 @@ jobs:
    - 更新在深度重启后生效。
 
 2. **restart.py — 深度重启（条件执行）**
-   - 仅当 upd.py 检测到升级（退出码 `0`）时执行；无升级时跳过，action 直接成功结束；
+   - 仅当 upd.py 检测到升级（退出码 `0`）且入参 `restart` 为 `true`（默认）时执行；
+     无升级，或 `restart: false` 时跳过重启，action 直接成功结束；
    - 通过 SDK Token 换取登录 Cookie，调用创空间的 `reset_restart`（深度重启）接口；
    - 轮询创空间状态，直到恢复 `Running`（默认最长等待 15 分钟，失败自动重试 3 次，
      全部失败则本步骤以非零码结束）；
@@ -87,7 +91,7 @@ jobs:
 
 ```bash
 pip install -r requirements.txt
-python upd.py     --token <your-token> [--space-id <owner/name>]
+python upd.py     --token <your-token> [--studio-id <owner/name>]
 python restart.py --token <your-token> [--repo <owner/name>]
 ```
 

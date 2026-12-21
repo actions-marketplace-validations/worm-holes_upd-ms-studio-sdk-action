@@ -9,9 +9,13 @@ inputs:
   ms-token:
     description: "ModelScope 访问令牌（SDK Token），需要对该创空间拥有写权限。"
     required: true
-  space-id:
+  studio-id:
     description: "要操作的创空间，格式为 owner/name，例如 worm-holes/my-app。缺省使用当前 GitHub 仓库的 owner/name（GITHUB_REPOSITORY）。"
     required: false
+  restart:
+    description: "SDK（gradio 版本或基础镜像）有更新时是否深度重启创空间使其生效，默认 true。设为 false 则只更新不重启。"
+    required: false
+    default: "true"
 
 runs:
   using: "docker"

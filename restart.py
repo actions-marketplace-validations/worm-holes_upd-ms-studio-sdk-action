@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """深度重启 ModelScope 指定创空间（调用网页端 reset_restart 接口）。
 
-作为 action 的第二个步骤运行：仅当 upd.py 检测到升级（退出码 0）时，
-entrypoint.sh 才会调用本脚本；已是最新（退出码 3）时不会执行。
+作为 action 的第二个步骤运行：仅当 upd.py 检测到升级（退出码 0）且入参 restart
+为 true（默认）时，entrypoint.sh 才会调用本脚本；无升级或 restart=false 时不会执行。
 
 用法:
     python restart.py --token <ms-token> [--repo <owner/name>]
-不传参数时从 GitHub Action 环境变量 INPUT_MS_TOKEN / INPUT_SPACE_ID 读取，
+不传参数时从 GitHub Action 环境变量 INPUT_MS_TOKEN / INPUT_STUDIO_ID 读取，
 repo 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
 """
 
@@ -15,7 +15,7 @@ import time
 import argparse
 import requests
 from modelscope import HubApi
-from common import ActionError, get_input, get_space_id, log
+from common import ActionError, get_input, get_studio_id, log
 
 RESTART_MAX_ATTEMPTS = 3
 RESTART_MAX_WAIT_SECONDS = 900
@@ -78,7 +78,7 @@ def main() -> int:
 
     try:
         token = get_input("INPUT_MS_TOKEN", args.token)
-        repo = get_space_id(args.repo)
+        repo = get_studio_id(args.repo)
     except ActionError as exc:
         log(f"错误: {exc}")
         return 1

@@ -2,9 +2,9 @@
 """检查并更新 ModelScope 指定创空间的 SDK（gradio 版本 / 基础镜像）至最新。
 
 用法:
-    python upd.py --token <ms-token> [--space-id <owner/name>]
-不传参数时从 GitHub Action 环境变量 INPUT_MS_TOKEN / INPUT_SPACE_ID 读取，
-space-id 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
+    python upd.py --token <ms-token> [--studio-id <owner/name>]
+不传参数时从 GitHub Action 环境变量 INPUT_MS_TOKEN / INPUT_STUDIO_ID 读取，
+studio-id 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
 
 退出码约定（供 action 步骤判断是否触发后续深度重启）:
     0: 检测到升级（gradio 版本或基础镜像至少一项已更新）-> 需要深度重启
@@ -22,10 +22,10 @@ from common import (
     ActionError,
     create_api,
     get_input,
-    get_space_id,
+    get_studio_id,
     get_studio_payload,
     log,
-    parse_space_id,
+    parse_studio_id,
 )
 
 EXIT_UPGRADED = 0
@@ -99,7 +99,7 @@ def latest_base_image(api) -> str:
     return name if isinstance(name, str) else ""
 
 
-def update_to_latest(api, space_id: str, owner: str, name: str) -> bool:
+def update_to_latest(api, studio_id: str, owner: str, name: str) -> bool:
     """检查 gradio 版本与基础镜像，任一需要升级则更新设置，返回是否发生升级。"""
     payload = get_studio_payload(api, owner, name)
     sdk_type = payload.get("sdk_type") or ""
@@ -144,7 +144,7 @@ def update_to_latest(api, space_id: str, owner: str, name: str) -> bool:
     if settings:
         log(f"正在更新创空间设置: {', '.join(settings)}")
         try:
-            api.update_repo_settings(space_id, "studio", **settings)
+            api.update_repo_settings(studio_id, "studio", **settings)
         except Exception as exc:
             raise ActionError(f"更新创空间设置失败: {exc}") from exc
         log("创空间设置已更新，将在深度重启后生效")
@@ -155,15 +155,15 @@ def update_to_latest(api, space_id: str, owner: str, name: str) -> bool:
 def main(argv: Optional[list] = None) -> int:
     parser = argparse.ArgumentParser(description="更新 ModelScope 创空间 SDK 至最新")
     parser.add_argument("--token", help="ModelScope 访问令牌")
-    parser.add_argument("--space-id", help="创空间 ID，owner/name 格式")
+    parser.add_argument("--studio-id", help="创空间 ID，owner/name 格式")
     args = parser.parse_args(argv)
 
     try:
         token = get_input("INPUT_MS_TOKEN", args.token)
-        space_id = get_space_id(args.space_id)
-        owner, name = parse_space_id(space_id)
+        studio_id = get_studio_id(args.studio_id)
+        owner, name = parse_studio_id(studio_id)
         api = create_api(token)
-        upgraded = update_to_latest(api, space_id, owner, name)
+        upgraded = update_to_latest(api, studio_id, owner, name)
         if upgraded:
             log("检测到升级，需要执行深度重启")
             return EXIT_UPGRADED

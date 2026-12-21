@@ -23,25 +23,25 @@ def get_input(env_name: str, cli_value: Optional[str] = None) -> str:
     return value
 
 
-def get_space_id(cli_value: Optional[str] = None) -> str:
-    """解析创空间 ID：space-id 入参 > GitHub 环境变量 GITHUB_REPOSITORY（默认与仓库同名）。"""
+def get_studio_id(cli_value: Optional[str] = None) -> str:
+    """解析创空间 ID：studio-id 入参 > GitHub 环境变量 GITHUB_REPOSITORY（默认与仓库同名）。"""
     value = (
         (cli_value or "").strip()
-        or os.environ.get("INPUT_SPACE_ID", "").strip()
+        or os.environ.get("INPUT_STUDIO_ID", "").strip()
         or os.environ.get("GITHUB_REPOSITORY", "").strip()
     )
     if not value:
         raise ActionError(
-            "缺少 space-id 入参（INPUT_SPACE_ID 与 GITHUB_REPOSITORY 均为空）"
+            "缺少 studio-id 入参（INPUT_STUDIO_ID 与 GITHUB_REPOSITORY 均为空）"
         )
     return value
 
 
-def parse_space_id(space_id: str) -> tuple[str, str]:
-    parts = [part for part in space_id.split("/") if part]
+def parse_studio_id(studio_id: str) -> tuple[str, str]:
+    parts = [part for part in studio_id.split("/") if part]
     if len(parts) != 2:
         raise ActionError(
-            f"space-id 必须为 owner/name 格式（如 worm-holes/my-app），实际值: {space_id!r}"
+            f"studio-id 必须为 owner/name 格式（如 worm-holes/my-app），实际值: {studio_id!r}"
         )
     return parts[0], parts[1]
 
