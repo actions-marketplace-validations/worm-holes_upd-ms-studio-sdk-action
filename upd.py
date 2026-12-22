@@ -43,7 +43,7 @@ def version_key(raw: str) -> tuple:
     return tuple(digits)
 
 
-def list_sdk_versions(api, sdk_type: str) -> list[str]:
+def list_sdk_versions(api: HubApi, sdk_type: str) -> list[str]:
     """获取指定 SDK 类型可用的版本列表（目前仅 gradio 返回非空）。"""
     try:
         data = api.list_studio_sdk_versions(sdk_type=sdk_type)
@@ -104,7 +104,7 @@ def latest_base_image(api) -> str:
     return name if isinstance(name, str) else ""
 
 
-def update_to_latest(api, studio_id: str, owner: str, name: str) -> bool:
+def update_to_latest(api: HubApi, studio_id: str, owner: str, name: str) -> bool:
     """检查 gradio 版本与基础镜像，任一需要升级则更新设置，返回是否发生升级。"""
     payload = get_studio_payload(api, owner, name)
     sdk_type = payload.get("sdk_type") or ""
