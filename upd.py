@@ -104,6 +104,73 @@ def latest_base_image(api) -> str:
     return name if isinstance(name, str) else ""
 
 
+def is_sdk_version_rejected(exc: Exception) -> bool:
+    """服务端对不兼容/未开放的 sdk_version 返回 400 InputParameterError。"""
+    text = str(exc).lower()
+    return "sdk_version" in text and (
+        "invalid" in text or "inputparametererror" in text
+    )
+
+
+def apply_settings(
+    api: HubApi,
+    studio_id: str,
+    settings: dict,
+    current_sdk: str,
+    versions: list[str],
+) -> str | None:
+    """分次 PATCH 创空间设置，返回实际生效的 sdk_version（未更新 SDK 时返回 None）。
+
+    服务端按创空间当前配置校验新 SDK 版本（新 gradio 通常要求新基础镜像），
+    同一次请求同时改两者时 sdk_version 会被判为无效，因此先更新基础镜像、
+    再更新 SDK 版本；最新版本被拒绝时按版本列表从新到旧回退，全部被拒则
+    保留当前版本，仅完成镜像升级。
+    """
+    applied_sdk: str | None = None
+    for key in ("base_image", "sdk_version"):
+        if key not in settings:
+            continue
+
+        value = settings[key]
+        log(f"正在更新创空间设置: {key}={value}")
+        if key != "sdk_version":
+            try:
+                api.update_repo_settings(studio_id, "studio", **{key: value})
+            except Exception as exc:
+                raise ActionError(f"更新创空间设置失败: {exc}") from exc
+            continue
+
+        candidates = [value] + [
+            v
+            for v in sorted(set(versions), key=version_key, reverse=True)
+            if v != value and version_key(v) > version_key(current_sdk)
+        ]
+        applied = False
+        for candidate in candidates:
+            try:
+                api.update_repo_settings(studio_id, "studio", sdk_version=candidate)
+                applied_sdk = candidate
+                applied = True
+                if candidate != value:
+                    log(f"gradio 版本 {value} 被服务端拒绝，已回退使用 {candidate}")
+                break
+            except Exception as exc:
+                if not is_sdk_version_rejected(exc):
+                    raise ActionError(f"更新创空间设置失败: {exc}") from exc
+
+        if not applied:
+            if "base_image" in settings:
+                log(
+                    f"警告: gradio 版本 {value} 及所有较新版本均被服务端拒绝，本次仅更新基础镜像"
+                )
+            else:
+                log(
+                    f"警告: gradio 版本 {value} 及所有较新版本均被服务端拒绝，保留当前版本"
+                )
+
+    return applied_sdk
+
+
 def update_to_latest(api: HubApi, studio_id: str, owner: str, name: str) -> bool:
     """检查 gradio 版本与基础镜像，任一需要升级则更新设置，返回是否发生升级。"""
     payload = get_studio_payload(api, owner, name)
@@ -115,6 +182,7 @@ def update_to_latest(api: HubApi, studio_id: str, owner: str, name: str) -> bool
         f"gradio 版本={current_sdk or '未知'}, 基础镜像={current_image or '未知'}"
     )
     settings: dict = {}
+    versions: list[str] = []
     sdk_upgraded = False
     image_upgraded = False
     if not sdk_type:
@@ -145,12 +213,9 @@ def update_to_latest(api: HubApi, studio_id: str, owner: str, name: str) -> bool
         image_upgraded = True
 
     if settings:
-        log(f"正在更新创空间设置: {', '.join(settings)}")
-        try:
-            api.update_repo_settings(studio_id, "studio", **settings)
-        except Exception as exc:
-            raise ActionError(f"更新创空间设置失败: {exc}") from exc
-
+        applied_sdk = apply_settings(api, studio_id, settings, current_sdk, versions)
+        if "sdk_version" in settings and applied_sdk is None:
+            sdk_upgraded = False
         log("创空间设置已更新，将在深度重启后生效")
 
     return sdk_upgraded or image_upgraded
