@@ -3,7 +3,7 @@
 
 用法:
     python upd.py --token <ms-token> [--studio-id <owner/name>]
-不传参数时从 GitHub Action 环境变量 INPUT_MS_TOKEN / INPUT_STUDIO_ID 读取，
+不传参数时从 GitHub Action 环境变量 INPUT_MS-TOKEN / INPUT_STUDIO-ID 读取，
 studio-id 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
 
 退出码约定（供 action 步骤判断是否触发后续深度重启）:
