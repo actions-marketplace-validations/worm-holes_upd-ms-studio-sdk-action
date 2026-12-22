@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-cd /action
+cd "$(dirname "$0")"
 
 # restart 入参（默认 true）：SDK 有更新时是否深度重启创空间
 restart_input="${INPUT_RESTART:-true}"

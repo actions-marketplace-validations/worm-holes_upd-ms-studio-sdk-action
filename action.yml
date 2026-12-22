@@ -18,5 +18,21 @@ inputs:
     default: "true"
 
 runs:
-  using: "docker"
-  image: "Dockerfile"
+  using: "composite"
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+
+    - name: Install dependencies
+      shell: bash
+      run: python -m pip install --disable-pip-version-check -r "${{ github.action_path }}/requirements.txt"
+
+    - name: Check and update SDK, deep restart if upgraded
+      shell: bash
+      env:
+        INPUT_MS_TOKEN: ${{ inputs.ms-token }}
+        INPUT_STUDIO_ID: ${{ inputs.studio-id }}
+        INPUT_RESTART: ${{ inputs.restart }}
+      run: bash "${{ github.action_path }}/entrypoint.sh"

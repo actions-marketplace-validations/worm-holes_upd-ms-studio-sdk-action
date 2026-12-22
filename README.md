@@ -3,7 +3,7 @@
 一个 GitHub Action：将 [ModelScope 魔搭](https://modelscope.cn) 指定**创空间（Studio）**的 SDK 更新到最新版本，并**深度重启**该创空间使其生效。
 
 - 仓库地址: `worm-holes/upd-ms-studio-sdk-action`
-- 运行方式: Docker（无需在调用方 runner 上预装 Python）
+- 运行方式: Composite（在调用方 runner 上执行，自动通过 setup-python 准备 Python 3.12 并安装依赖）
 - 底层能力: 基于官方 [modelscope](https://github.com/modelscope/modelscope) / [modelscope-hub](https://github.com/modelscope/modelscope_hub) SDK
 
 ## 工作流程
@@ -29,6 +29,9 @@
 > 注意：`ms-token` 属于敏感信息，请务必存入调用方仓库的
 > [Secrets](https://docs.github.com/zh/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions)
 > 中引用，不要明文写入 workflow 文件。
+
+> Composite 方式在调用方 runner 上执行（示例使用 `ubuntu-latest`，需支持 bash），
+> 会自动安装 Python 3.12 与 `modelscope` 依赖，无需 Docker。
 
 ## 使用示例
 
