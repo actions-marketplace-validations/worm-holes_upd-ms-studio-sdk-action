@@ -4,7 +4,7 @@
 
 - 仓库地址: `worm-holes/upd-ms-studio-sdk-action`
 - 运行方式: Composite（在调用方 runner 上执行，自动通过 setup-python 准备 Python 3.12 并安装依赖）
-- 底层能力: 基于官方 [modelscope](https://github.com/modelscope/modelscope) / [modelscope-hub](https://github.com/modelscope/modelscope_hub) SDK
+- 底层能力: 版本/镜像列表通过官方 [modelscope](https://github.com/modelscope/modelscope) / [modelscope-hub](https://github.com/modelscope/modelscope_hub) SDK 查询，设置更新复刻网页端「调整配置」接口（`PUT /api/v1/studio/{owner}/{name}`）
 
 ## 工作流程
 
@@ -12,7 +12,7 @@
 ┌─────────┐     ┌─────────────────────────────────────────────────────┐
 │ 调用方   │     │ upd-ms-studio-sdk-action                            │
 │ workflow ├────▶│ 1. upd.py     检查 gradio 版本 / 基础镜像是否最新    │
-└─────────┘     │                有更新 → PATCH 创空间设置             │
+└─────────┘     │                有更新 → PUT 网页端配置接口更新设置     │
                 │ 2. 有升级 → restart.py 深度重启（reset_restart）     │
                 │    无升级 → 跳过重启，action 直接成功结束             │
                 └─────────────────────────────────────────────────────┘
@@ -67,10 +67,11 @@ jobs:
      类型会提示并跳过该项检查；
    - **基础镜像**：查询平台基础镜像列表，取平台标记 `tag=default` 的最新默认镜像，
      与创空间当前 `base_image` 比较；
-   - 两项中任意一项（或两项）有更新，则通过官方 SDK
-     （`PATCH /studios/{owner}/{name}/settings`）**分两次**更新对应设置：
-     先更新基础镜像、再更新 SDK 版本（服务端按创空间当前配置校验新版本，
-     新 gradio 往往要求新基础镜像，同一次请求同时改两者会被判为无效）；
+   - 两项中任意一项（或两项）有更新，则复刻网页端「调整配置」的调用方式，
+     通过 `PUT /api/v1/studio/{owner}/{name}` 一次性提交新的 SDK 版本与
+     基础镜像（`ImageId`）。openapi 的 `PATCH /studios/{owner}/{name}/settings`
+     无法升级 `sdk_version`（服务端按已部署配置校验，新版本总是被判为无效），
+     网页端接口则是将新版本与新镜像成对校验，可以一步到位；
      若最新 gradio 版本被服务端拒绝，会自动按版本列表从新到旧回退到
      最近一个可用的较新版本，全部被拒则保留当前版本、仅完成镜像升级；
      更新完成后以退出码 `0` 结束（表示「有升级，需要重启」）；
