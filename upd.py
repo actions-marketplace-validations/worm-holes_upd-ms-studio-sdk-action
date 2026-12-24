@@ -3,8 +3,8 @@
 
 用法:
     python upd.py --token <ms-token> [--studio-id <owner/name>]
-不传参数时从 GitHub Action 环境变量 INPUT_MS-TOKEN / INPUT_STUDIO-ID 读取，
-studio-id 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
+不传参数时从 GitHub Action 环境变量 INPUT_TOKEN / INPUT_STUDIO_ID 读取，
+studio_id 缺省为 GITHUB_REPOSITORY（即与当前 GitHub 仓库同名的创空间）。
 
 退出码约定（供 action 步骤判断是否触发后续深度重启）:
     0: 检测到升级（gradio 版本或基础镜像至少一项已更新）-> 需要深度重启
@@ -17,8 +17,8 @@ from __future__ import annotations
 import re
 import sys
 import argparse
-from typing import Optional
 import requests
+from typing import Optional
 from modelscope_hub import HubApi
 from common import (
     ActionError,
@@ -322,7 +322,7 @@ def main(argv: Optional[list] = None) -> int:
     parser.add_argument("--studio-id", help="创空间 ID，owner/name 格式")
     args = parser.parse_args(argv)
     try:
-        token = get_input("INPUT_MS_TOKEN", args.token)
+        token = get_input("INPUT_TOKEN", args.token)
         studio_id = get_studio_id(args.studio_id)
         owner, name = parse_studio_id(studio_id)
         api = create_api(token)

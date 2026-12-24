@@ -6,10 +6,10 @@ branding:
   color: "purple"
 
 inputs:
-  ms-token:
+  token:
     description: "ModelScope 访问令牌（SDK Token），需要对该创空间拥有写权限。"
     required: true
-  studio-id:
+  studio_id:
     description: "要操作的创空间，格式为 owner/name，例如 worm-holes/my-app。缺省使用当前 GitHub 仓库的 owner/name（GITHUB_REPOSITORY）。"
     required: false
   restart:
@@ -32,7 +32,7 @@ runs:
     - name: Check and update SDK, deep restart if upgraded
       shell: bash
       env:
-        INPUT_MS_TOKEN: ${{ inputs.ms-token }}
-        INPUT_STUDIO_ID: ${{ inputs.studio-id }}
+        INPUT_TOKEN: ${{ inputs.token }}
+        INPUT_STUDIO_ID: ${{ inputs.studio_id }}
         INPUT_RESTART: ${{ inputs.restart }}
       run: bash "${{ github.action_path }}/entrypoint.sh"

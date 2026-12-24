@@ -22,11 +22,11 @@
 
 | 名称        | 必填 | 说明                                                                                                                       |
 | ----------- | ---- | -------------------------------------------------------------------------------------------------------------------------- |
-| `ms-token`  | 是   | ModelScope 访问令牌（SDK Token），需对该创空间有写权限                                                                     |
-| `studio-id` | 否   | 要操作的创空间，`owner/name` 格式，如 `worm-holes/my-app`。缺省使用当前 GitHub 仓库的 `owner/name`（即与仓库同名的创空间） |
+| `token`     | 是   | ModelScope 访问令牌（SDK Token），需对该创空间有写权限                                                                     |
+| `studio_id` | 否   | 要操作的创空间，`owner/name` 格式，如 `worm-holes/my-app`。缺省使用当前 GitHub 仓库的 `owner/name`（即与仓库同名的创空间） |
 | `restart`   | 否   | SDK（gradio 版本或基础镜像）有更新时是否深度重启创空间使其生效，默认 `true`。设为 `false` 则只更新不重启                   |
 
-> 注意：`ms-token` 属于敏感信息，请务必存入调用方仓库的
+> 注意：`token` 属于敏感信息，请务必存入调用方仓库的
 > [Secrets](https://docs.github.com/zh/actions/security-for-github-actions/security-guides/using-secrets-in-github-actions)
 > 中引用，不要明文写入 workflow 文件。
 
@@ -52,9 +52,9 @@ jobs:
       - name: 更新创空间 SDK 并深度重启
         uses: worm-holes/upd-ms-studio-sdk-action@main
         with:
-          ms-token: ${{ secrets.MS_TOKEN }}
-          # studio-id 可省略：默认操作与本 GitHub 仓库同名的创空间 (owner/name)
-          studio-id: worm-holes/my-app
+          token: ${{ secrets.MS_TOKEN }}
+          # studio_id 可省略：默认操作与本 GitHub 仓库同名的创空间 (owner/name)
+          studio_id: worm-holes/my-app
           # restart 可省略：默认 true，SDK 有更新即深度重启；false 则只更新不重启
           restart: 'true'
 ```
